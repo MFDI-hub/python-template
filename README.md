@@ -17,32 +17,31 @@ Then run Copier through `uvx` (no global install required). Nothing else is need
 Into a new folder:
 
 ```shell
-uvx --with jinja2-time copier copy --trust --vcs-ref HEAD https://github.com/MFDI-hub/python-template my-package
+uvx copier copy --trust https://github.com/MFDI-hub/python-template my-package
 cd my-package
 ```
 
 Into the current folder (for example an empty git repo you already created on GitHub):
 
 ```shell
-uvx --with jinja2-time copier copy --trust --vcs-ref HEAD https://github.com/MFDI-hub/python-template .
+uvx copier copy --trust https://github.com/MFDI-hub/python-template .
 ```
 
-`jinja2-time` supplies the copyright-year default. `--trust` allows the template's
-git-init task and that Jinja extension.
+`--trust` allows the template's git-init tasks. Copier resolves the latest release
+tag for this template; add `--vcs-ref HEAD` to track unreleased `main` instead.
 
 ### 3) Start developing
 
 ```shell
 uv sync
-uv run pre-commit install && uv run pre-commit install --hook-type commit-msg
+uv run pre-commit install   # pre-commit, commit-msg, and pre-push hooks
 uv run pytest -n auto --cov   # or: make install && make
 ```
 
-> **Why `--vcs-ref HEAD`?** Copier reads the template's tags with `git ls-remote`. If no
-> `vX.Y.Z` tag exists yet it falls back to HEAD — but the `git` call can still fail on
-> machines where Git cannot reach the template (offline, corporate proxy, SSH prompts).
-> Passing `--vcs-ref HEAD` makes Copier skip tag resolution entirely and use the latest
-> main. Once this template publishes a release tag, you can drop the flag.
+> **Releases vs. main.** Copier reads the template's tags with `git ls-remote` and
+> uses the newest `vX.Y.Z` release. Add `--vcs-ref HEAD` to render the latest
+> unreleased `main` instead; that skips tag resolution and is useful while
+> developing the template.
 
 Copier prompts if a file already exists (`.gitignore` is a common conflict). Answer
 `Yes` to overwrite or `No` to keep it. Do not run `copier copy` inside this
@@ -51,10 +50,10 @@ Copier prompts if a file already exists (`.gitignore` is a common conflict). Ans
 ## Updating an existing project from the template
 
 ```shell
-uvx --with jinja2-time copier update --trust --vcs-ref HEAD
+uvx copier update --trust
 ```
 
-The working tree must be clean first. Your answers are re-used; conflicts are written
+The working tree must be clean first. Your answers are reused; conflicts are written
 into the files and must be resolved and committed.
 
 ## Working on this template
@@ -65,6 +64,7 @@ This repo is itself a small Python project, so templates are checked before they
 uv sync
 uv run ruff check .          # lint this repo's tooling
 uv run pytest                # tests for the repo tooling
+uv run pytest --cov          # repo tooling tests + the 80% coverage gate
 python repo_check.py         # render the template + verify every generated file
 ```
 
@@ -87,7 +87,7 @@ python repo_check.py         # render the template + verify every generated file
 
 ### Quality & testing
 
-- **ruff** — lint **and** format, including the `S` (flake8-bandit) security rules
+- **ruff** — lint **and** format, including the `S` (flake8-bandit) security rules and `D` checks for Google-style docstrings
 - **ty** — type checking
 - **deptry** — flags unused, missing and misplaced dependencies
 - **vulture** — dead code

@@ -9,7 +9,7 @@
       "version": "0.13.8"
     }
   },
-  "postCreateCommand": "uv sync && uv run pre-commit install && uv run pre-commit install --hook-type commit-msg",
+  "postCreateCommand": "uv sync && uv run pre-commit install",
   "customizations": {
     "vscode": {
       "extensions": [

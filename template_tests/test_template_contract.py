@@ -59,20 +59,36 @@ def test_ci_matrix_matches_requires_python() -> None:
     assert versions[0] == minor, f"matrix starts at {versions[0]}, requires-python is >={minor}"
 
 
-def test_copyright_year_defaults_to_the_current_year() -> None:
+def test_copyright_year_defaults_to_a_literal_year() -> None:
     text = _copier_yml()
-    assert "jinja2_time.TimeExtension" in text
-    assert "{% now 'utc', '%Y' %}" in text
+    # jinja2-time is unmaintained and forces `uvx --with jinja2-time`.
+    assert "jinja2_time" not in text
+    match = re.search(r"^copyright_year:\n(.*?)(?=^[a-z_]+:|\Z)", text, re.MULTILINE | re.DOTALL)
+    assert match is not None
+    default = re.search(r'^\s+default: "(\d{4})"$', match.group(1), re.MULTILINE)
+    assert default is not None
+    assert 2000 <= int(default.group(1)) <= 2100
 
 
-def test_copyright_year_tag_renders_a_year() -> None:
-    from jinja2 import Environment
-    from jinja2_time import TimeExtension
+def test_package_module_validator_rejects_keywords_and_non_ascii() -> None:
+    text = _copier_yml()
+    block = text.split("package_module:", 1)[1].split("package_description:", 1)[0]
+    assert ".isascii()" in block
+    assert ".isidentifier()" in block
+    assert "'class'" in block and "'yield'" in block
 
-    env = Environment(autoescape=True, extensions=[TimeExtension])
-    year = env.from_string("{% now 'utc', '%Y' %}").render()
-    assert len(year) == 4
-    assert year.isdigit()
+
+def test_package_name_validator_rejects_bad_pypi_shapes() -> None:
+    text = _copier_yml()
+    block = text.split("package_name:", 1)[1].split("package_module:", 1)[0]
+    assert ".isascii()" in block
+    assert "isalnum()" in block
+    assert "startswith(('-', '_', '.'))" in block
+
+
+def test_precommit_declares_all_hook_types() -> None:
+    text = (ROOT / "template" / ".pre-commit-config.yaml").read_text(encoding="utf-8")
+    assert "default_install_hook_types: [pre-commit, commit-msg, pre-push]" in text
 
 
 def test_workflows_pin_one_uv_version() -> None:
@@ -80,8 +96,14 @@ def test_workflows_pin_one_uv_version() -> None:
     workflows = list((ROOT / "template" / ".github" / "workflows").glob("*.yml"))
     workflows.append(ROOT / ".github" / "workflows" / "ci.yml")
     for workflow in workflows:
-        found = re.findall(r'version: "(\d+\.\d+\.\d+)"', workflow.read_text(encoding="utf-8"))
-        versions.update(found)
+        text = workflow.read_text(encoding="utf-8")
+        # Only setup-uv blocks. A blanket `version: "..."` regex also catches
+        # semantic_version and every other version-shaped input.
+        for match in re.finditer(r"uses: astral-sh/setup-uv@\S+", text):
+            window = text[match.end() : match.end() + 300]
+            found = re.search(r'^\s+version: "(\d+\.\d+\.\d+)"', window, re.MULTILINE)
+            assert found is not None, f"{workflow.name}: setup-uv needs a full version pin"
+            versions.add(found.group(1))
     assert versions == {"0.13.8"}
 
 

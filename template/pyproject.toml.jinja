@@ -97,7 +97,7 @@ docs = [
     "mkdocstrings[python]>=1.0.8",
 ]
 
-# Optional test group for property-based tests: `uv sync --group hypothesis`.
+# Optional test group for property-based tests: `uv sync --group property-testing`.
 property-testing = [
     "hypothesis>=6.170.14",
 ]
@@ -176,7 +176,7 @@ select = [
     "PGH",     # pygrep-hooks (no blanket "# type: ignore" / "# noqa")
     "RUF",     # ruff-specific
     "S",       # flake8-bandit (security) — remove if it gets in the way
-    # "D",     # pydocstyle (docstrings) — enable once you write docstrings
+    "D",       # pydocstyle (Google-style docstrings; see [tool.ruff.lint.pydocstyle])
     # "N",     # pep8-naming
     # "ANN",   # flake8-annotations (needs ty's ruff-era typing discipline)
     # "PT",    # flake8-pytest-style
@@ -196,9 +196,17 @@ ignore = [
     "ISC001", "ISC002",
 ]
 
+[tool.ruff.lint.pydocstyle]
+# Google-style docstrings, matching mkdocstrings in mkdocs.yml (docstring_style:
+# google). Ruff disables the checks that contradict this convention (D203, D204,
+# D213, D215, D400, D401, D404, D406, D407, D408, D409, D413), so only the
+# Google-compatible rules stay active.
+convention = "google"
+
 [tool.ruff.lint.per-file-ignores]
 # Tests often need "unused" fixture arguments and assert inside helpers.
-"tests/**" = ["ARG001", "ARG002", "S101", "B018", "S105", "S106"]
+# D1xx: test modules, classes, functions, and fixtures need no docstrings.
+"tests/**" = ["ARG001", "ARG002", "S101", "B018", "S105", "S106", "D1"]
 # T201: scripts are thin wrappers that legitimately print.
 # S603/S607: they also legitimately shell out to tools like git.
 "scripts/**" = ["T201", "S603", "S607"]
@@ -364,15 +372,13 @@ snakeviz = "snakeviz"
 tools-shed = "tools_shed"
 
 
-# ---- Commitizen (Conventional Commits helper) ----
+# ---- Commitizen (Commitizen is used for `cz commit` only) ----
 # https://commitizen-tools.github.io/commitizen/config/
+# Tags and GitHub Releases are owned by semantic-release (.releaserc.yml).
+# Do not run `cz bump`: it would create a second, competing tag stream.
 
 [tool.commitizen]
 name = "cz_conventional_commits"
-tag_format = "v$version"
-version_provider = "scm"
-update_changelog_on_bump = true
-changelog_file = "CHANGELOG.md"
 
 
 # ---- vulture (dead code) ----

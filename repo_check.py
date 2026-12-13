@@ -32,7 +32,7 @@ import sys
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -133,7 +133,9 @@ def remove_tree(path: Path) -> None:
         with contextlib.suppress(OSError):
             func(target)
 
-    kwargs = {"onexc": _on_error} if sys.version_info >= (3, 12) else {"onerror": _on_error}
+    kwargs: dict[str, Any] = (
+        {"onexc": _on_error} if sys.version_info >= (3, 12) else {"onerror": _on_error}
+    )
     shutil.rmtree(path, **kwargs)
 
 
@@ -335,8 +337,23 @@ def check_pyproject(dest: Path, answers: Answers) -> None:
         raise CheckFailed("ruff select must include TC")
     if "TCH" in ruff["lint"]["select"]:
         raise CheckFailed("ruff select still uses the retired TCH code")
+    if "D" not in ruff["lint"]["select"]:
+        raise CheckFailed("ruff should select the D (pydocstyle) rules")
+    pydocstyle = ruff["lint"].get("pydocstyle", {})
+    if pydocstyle.get("convention") != "google":
+        raise CheckFailed(
+            '[tool.ruff.lint.pydocstyle] convention must be "google" '
+            "(the template uses Google-style docstrings)"
+        )
     if data["tool"]["coverage"]["report"].get("fail_under") != 80:
         raise CheckFailed("[tool.coverage.report] fail_under should be 80")
+
+    commitizen = data["tool"].get("commitizen", {})
+    for key in ("update_changelog_on_bump", "changelog_file", "tag_format", "version_provider"):
+        if key in commitizen:
+            raise CheckFailed(
+                f"[tool.commitizen] must not set {key}; semantic-release owns tags and releases"
+            )
 
     if not any("uv-dynamic-versioning" in req for req in data["build-system"]["requires"]):
         raise CheckFailed("build-system requires uv-dynamic-versioning")
@@ -427,8 +444,14 @@ def check_workflows(dest: Path, _answers: Answers) -> None:
         raise CheckFailed("Makefile must invoke tools-shed via uv run sync_chosen_files")
     if "python scripts/sync_chosen_files.py" in makefile:
         raise CheckFailed("Makefile still calls the removed scripts/sync_chosen_files.py")
-    if "pre-commit install --hook-type pre-push" not in makefile:
-        raise CheckFailed("make install must register the pre-push hook")
+    precommit = (dest / ".pre-commit-config.yaml").read_text(encoding="utf-8")
+    hook_types = "default_install_hook_types: [pre-commit, commit-msg, pre-push]"
+    if hook_types not in precommit:
+        raise CheckFailed("pre-commit must declare default_install_hook_types for all three hooks")
+    if makefile.count("pre-commit install") != 1:
+        raise CheckFailed("make install must run one pre-commit install command")
+    if "uv run pre-commit install" not in makefile:
+        raise CheckFailed("make install must install the pre-commit hooks")
 
 
 def _unpinned_actions(dest: Path) -> list[str]:

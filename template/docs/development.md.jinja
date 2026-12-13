@@ -137,11 +137,11 @@ Install hooks once (also done by `make install`):
 
 ```shell
 uv run pre-commit install
-uv run pre-commit install --hook-type commit-msg
 ```
 
-Commit hooks run ruff, codespell, and ty. vulture and deptry run on pre-push
-(`make install` registers that hook too) and in CI. Commit messages should follow
+`default_install_hook_types` in `.pre-commit-config.yaml` registers the
+pre-commit, commit-msg, and pre-push hooks in one command. Commit hooks run
+ruff, codespell, and ty. vulture and deptry run on pre-push and in CI. Commit messages should follow
 [Conventional Commits](https://www.conventionalcommits.org/) (required for automated
 releases). Use Commitizen interactively:
 

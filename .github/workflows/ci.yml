@@ -12,6 +12,8 @@ on:
 
 permissions:
   contents: read
+  # The scheduled-failure step opens an issue instead of failing silently.
+  issues: write
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -19,11 +21,24 @@ concurrency:
 
 jobs:
   check:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        # The template carries Windows-specific code (remove_tree, console-script
+        # shims, Makefile caveats), so one Windows cell earns its keep.
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
+    defaults:
+      run:
+        # PowerShell is the default on Windows; the gate is written for Bash.
+        shell: bash
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # Full history lets the copier-update round-trip test diff HEAD~1.
+          fetch-depth: 0
 
       - name: Install uv
         uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
@@ -39,7 +54,9 @@ jobs:
         run: uv run ruff check .
 
       - name: Test
-        run: uv run pytest
+        # --cov activates [tool.coverage] (repo_check.py) instead of leaving the
+        # 80% gate decorative.
+        run: uv run pytest --cov
 
       - name: Render the template and exercise a generated project
         env:
@@ -66,3 +83,16 @@ jobs:
           whl="$(echo dist/*.whl)"
           test -f "${whl}"
           uv run --with "${whl}" --no-project -- python -c "import demo_pkg"
+
+      - name: Open an issue when a scheduled run fails
+        # Without this, weekly drift rots silently for a month.
+        if: failure() && github.event_name == 'schedule' && matrix.os == 'ubuntu-latest'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh issue create \
+            --title "Scheduled CI failed on $(date -u +%Y-%m-%d)" \
+            --body "The weekly scheduled CI run failed. Investigate and fix the drift, then close this issue.
+
+          Run: ${RUN_URL}"

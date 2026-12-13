@@ -20,12 +20,12 @@ Repository = "https://github.com/MFDI-hub/python-template"
 dev = [
     # Template engine + rendering.
     "copier>=9.19.1",
-    # copyright_year's default in copier.yml uses jinja2_time.TimeExtension.
-    "jinja2-time>=0.2.0",
     # Lint/format/type-check this repo's own tooling and tests. The template
     # itself is checked after rendering, by the generated project's config.
     "ruff>=0.17.3",
     "ty>=0.0.96",
+    "deptry>=0.25.1",
+    "pre-commit>=4.7.0",
     # Tests for the repo tooling and the template's cross-file contracts.
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
@@ -74,7 +74,7 @@ known-first-party = ["scripts", "devtools"]
 
 [tool.ruff.lint.per-file-ignores]
 # Tests intentionally have unused arguments (fixtures) and assert outside pytest.raises.
-"test*.py" = ["ARG001", "ARG002", "S101"]
+"test*.py" = ["ARG001", "ARG002", "S101", "S603", "S607"]
 "conftest.py" = ["ARG001"]
 # repo_check.py shells out to git/copier by design, with fixed argv (no shell).
 "repo_check.py" = ["S603", "S607"]
@@ -83,6 +83,10 @@ known-first-party = ["scripts", "devtools"]
 # Keep in sync with template/pyproject.toml.jinja.
 python-version = "3.11"
 
+[tool.ty.src]
+# The raw Jinja templates are checked after rendering, by the generated project.
+include = ["repo_check.py", "template_tests"]
+
 [tool.ty.rules]
 unused-ignore-comment = "warn"
 
@@ -90,13 +94,31 @@ unused-ignore-comment = "warn"
 [tool.deptry]
 extend_exclude = ["template", ".template-check"]
 
+# Tools this repo runs but never imports. deptry reads the dev group too.
+[tool.deptry.per_rule_ignores]
+DEP002 = [
+    "copier",
+    "deptry",
+    "pre-commit",
+    "pytest",
+    "pytest-cov",
+    "pytest-timeout",
+    "ruff",
+    "ty",
+    "vulture",
+]
+
 [tool.pytest.ini_options]
 testpaths = ["template_tests"]
 addopts = ["-ra", "--strict-markers", "--strict-config", "--timeout=120"]
+markers = [
+    "integration: renders a project or exercises the template end to end",
+]
 
 [tool.coverage.run]
 branch = true
-source = ["template_tests"]
+# The repo tooling is what CI's --cov should measure, not its tests.
+source = ["repo_check"]
 
 [tool.coverage.report]
 show_missing = true
@@ -106,4 +128,4 @@ fail_under = 80
 
 [tool.vulture]
 min_confidence = 80
-paths = ["template_tests"]
+paths = ["repo_check.py", "template_tests"]

@@ -1,3 +1,5 @@
+"""Run the project's lint chain: codespell, ruff, ty, vulture, and deptry."""
+
 import argparse
 import subprocess
 
@@ -17,6 +19,7 @@ reconfigure(emoji=not get_console().options.legacy_windows)  # No emojis on lega
 
 
 def main() -> int:
+    """Run every linter and return the number of tools that failed."""
     parser = argparse.ArgumentParser(description="Run codespell, ruff, ty, vulture, and deptry.")
     parser.add_argument(
         "--check",
@@ -64,6 +67,7 @@ def main() -> int:
 
 @log_calls(level="warning", show_timing_only=True)
 def run(cmd: list[str]) -> int:
+    """Run one command, returning 0 on success and 1 on failure."""
     rprint()
     rprint(f"[bold green]>> {' '.join(cmd)}[/bold green]")
     errcount = 0

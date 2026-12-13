@@ -14,9 +14,8 @@ default: install lint test
 install:
 	# `uv sync` installs the default groups (dev + docs); extras are opt-in.
 	uv sync
+	# default_install_hook_types registers pre-commit, commit-msg, and pre-push.
 	uv run pre-commit install
-	uv run pre-commit install --hook-type commit-msg
-	uv run pre-commit install --hook-type pre-push
 
 lint:
 	uv run python devtools/lint.py

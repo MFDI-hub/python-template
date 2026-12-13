@@ -3,10 +3,8 @@
 
 _min_copier_version: "9.4.0"
 _subdirectory: template
-# copyright_year's default uses this extension. Install it beside Copier:
-#   uvx --with jinja2-time copier copy --trust ...
-_jinja_extensions:
-  - jinja2_time.TimeExtension
+# copyright_year has a literal default (see the question below). Update it once a
+# year; no extra Jinja extension is needed, so plain `uvx copier` works.
 # Generated projects start as a git repo with one "Initial template commit".
 # These tasks must not run on `copier update`: `git add -A` would commit the
 # user's staged work, including conflict markers.
@@ -33,7 +31,7 @@ _message_after_copy: |
 
     cd PROJECT  # skip if you copied into `.`
     uv sync                       # creates .venv and uv.lock; commit uv.lock (CI uses --locked)
-    uv run pre-commit install && uv run pre-commit install --hook-type commit-msg && uv run pre-commit install --hook-type pre-push
+    uv run pre-commit install     # installs pre-commit, commit-msg, and pre-push hooks
     uv run pytest -n auto --cov   # or: make install && make
 
   Before publishing, search for unfilled `changeme` strings and confirm the
@@ -54,7 +52,7 @@ _message_after_update: |
   and re-run checks:
 
     uv sync
-    uv run pre-commit install && uv run pre-commit install --hook-type commit-msg && uv run pre-commit install --hook-type pre-push
+    uv run pre-commit install
     uv run python devtools/lint.py --check
     uv run pytest -n auto --cov
 
@@ -65,15 +63,14 @@ package_name:
     help: Package name? (GitHub repo + PyPI name, e.g. CamelCase, dash-case or snake_case. "changeme" is rejected.)
     default: changeme
     validator: >-
-        {% if package_name | lower == 'changeme' %}Choose a real package name. "changeme" is the prompt placeholder, not a PyPI project.{% endif %}
+        {% if package_name | lower == 'changeme' %}Choose a real package name. "changeme" is the prompt placeholder, not a PyPI project.{% elif not package_name.isascii() %}Use ASCII letters, digits, "-", "_" or "." only.{% elif package_name.startswith(('-', '_', '.')) or package_name.endswith(('-', '_', '.')) %}Start and end with a letter or digit, not "-", "_" or ".".{% elif not (package_name | replace('-', '') | replace('_', '') | replace('.', '')).isalnum() %}Use only letters, digits, "-", "_" or "." (no spaces).{% endif %}
 
 package_module:
     type: str
     help: Python module name? (snake_case; imported as `import <package_module>`. Press enter to derive it from the package name.)
     default: "{{ package_name | lower | replace('-', '_') | replace('.', '_') }}"
     validator: >-
-        {% if not package_module.isidentifier() %}Must be a valid Python identifier: snake_case, no hyphens or spaces.{% endif %}
-        {% if package_module != package_module | lower %}Must be lowercase; PyPI project names are case-insensitive, module names are not.{% endif %}
+        {% if not package_module.isidentifier() %}Must be a valid Python identifier: snake_case, no hyphens or spaces.{% elif not package_module.isascii() %}Use ASCII characters only; non-ASCII identifiers render a broken package.{% elif package_module in ('False', 'None', 'True', 'and', 'as', 'assert', 'async', 'await', 'break', 'class', 'continue', 'def', 'del', 'elif', 'else', 'except', 'finally', 'for', 'from', 'global', 'if', 'import', 'in', 'is', 'lambda', 'nonlocal', 'not', 'or', 'pass', 'raise', 'return', 'try', 'while', 'with', 'yield') %}Python keywords cannot be module names.{% elif package_module != package_module | lower %}Must be lowercase; PyPI project names are case-insensitive, module names are not.{% endif %}
 
 package_description:
     type: str
@@ -99,5 +96,5 @@ package_github_org:
 
 copyright_year:
     type: str
-    help: Copyright year for the LICENSE? (Press enter to use the current year.)
-    default: "{% now 'utc', '%Y' %}"
+    help: Copyright year for the LICENSE? (Update the default in copier.yml once a year.)
+    default: "2026"

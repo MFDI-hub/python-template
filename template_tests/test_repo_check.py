@@ -61,3 +61,9 @@ def test_answer_sets_are_distinct() -> None:
     labels = [a.label for a in repo_check.ANSWER_SETS]
     assert len(labels) == len(set(labels))
     assert all(isinstance(a, Answers) for a in repo_check.ANSWER_SETS)
+
+
+@pytest.mark.integration
+def test_repo_check_renders_and_verifies(tmp_path: Path) -> None:
+    """Exercise the full gate in-process so coverage measures repo_check.py."""
+    assert repo_check.main(["--keep", str(tmp_path / "render")]) == 0

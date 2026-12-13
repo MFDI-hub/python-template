@@ -23,9 +23,9 @@ For instructions on publishing to PyPI, see [publishing.md](docs/publishing.md).
 ## Quickstart
 
 ```shell
-# Install project dependencies + git hooks (commit, commit-msg, pre-push):
+# Install project dependencies + git hooks (pre-commit, commit-msg, pre-push):
 make install
-# or: uv sync && uv run pre-commit install && uv run pre-commit install --hook-type commit-msg && uv run pre-commit install --hook-type pre-push
+# or: uv sync && uv run pre-commit install
 
 # Run quality checks:
 uv run python devtools/lint.py

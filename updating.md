@@ -87,8 +87,8 @@ The working tree must be clean before running `copier update`:
 git stash --include-untracked  # if needed
 
 # Pull template changes:
-uvx --with jinja2-time copier update --defaults --trust --vcs-ref HEAD
-# Drop --vcs-ref HEAD once you want to follow only released template tags.
+uvx copier update --defaults --trust
+# Add --vcs-ref HEAD to pull unreleased template main instead of the latest tag.
 
 # Restore stash if needed:
 git stash pop
