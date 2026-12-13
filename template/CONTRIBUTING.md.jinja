@@ -17,8 +17,15 @@ Thanks for your interest in contributing to **{{ package_name }}**!
 ## Development workflow
 
 ```shell
+make ci   # lint, tests, doctests, docs, build checks, and dependency audit
+```
+
+Or run the individual checks:
+
+```shell
 uv run python devtools/lint.py
 uv run pytest -n auto --cov --cov-report=term-missing
+uv run pytest --doctest-modules src
 uv run mkdocs build --strict
 ```
 

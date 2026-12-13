@@ -102,15 +102,14 @@ for Copier usage and repo layout.
 ### What the publish job checks
 
 `publish.yml` tests the tree, builds with `uv build --no-sources` (so the wheel
-does not depend on a local path), imports the package from that wheel, then
-uploads with `uv publish --trusted-publishing always`.
+does not depend on a local path), validates both artifacts with
+`devtools/check_dist.py` and `twine check`, imports the package from the wheel and
+sdist, then uploads with `pypa/gh-action-pypi-publish`. That action generates
+PEP 740 attestations as it publishes and verifies metadata before upload.
 
-`uv publish` uploads attestation files that are already next to the artifacts.
-It does not generate them. PyPI provenance therefore stays absent unless you add
-a generation step (for example `actions/attest-build-provenance`) or switch the
-upload to `pypa/gh-action-pypi-publish`, which can attest as it publishes. The
-trusted-publisher workflow filename would still be `publish.yml` if that step
-lives in this file.
+PyPI trusted publishing is still registered against the workflow filename
+`publish.yml` and the `pypi`/`testpypi` environments. The action only runs on
+Linux, which is why the publish job uses `ubuntu-latest`.
 
 ### Publishing Subsequent Releases
 
@@ -166,16 +165,16 @@ Follow this checklist for each new release.
    ```shell
    NEW_TAG="vX.Y.Z"  # Replace with actual version
    LAST_TAG=$(gh release list --limit 1 --json tagName -q '.[0].tagName')
-   
+
    gh release create "${NEW_TAG}" \
      --title "${NEW_TAG}" \
      --notes "$(cat <<'EOF'
    ## What's Changed
-   
+
    [Summarize changes here--see format guide below]
-   
+
    ### Full Changelog
-   
+
    https://github.com/OWNER/PROJECT/compare/${LAST_TAG}...${NEW_TAG}
    EOF
    )"
@@ -189,7 +188,7 @@ Follow this checklist for each new release.
    ```shell
    # Check the release workflow:
    gh run list --workflow=publish.yml --limit 1
-   
+
    # Verify on PyPI (may take a minute):
    # https://pypi.org/project/PROJECT
    ```

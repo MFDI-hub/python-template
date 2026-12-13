@@ -1,6 +1,7 @@
 {
   "name": "Python (uv)",
-  "image": "mcr.microsoft.com/devcontainers/base:ubuntu",
+  // Pin a release tag rather than the floating ubuntu tag.
+  "image": "mcr.microsoft.com/devcontainers/base:ubuntu-24.04",
   "features": {
     // Community feature. Astral publishes ghcr.io/astral-sh/uv, and this
     // feature installs that binary into the devcontainer base image.

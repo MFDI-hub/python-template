@@ -70,6 +70,8 @@ REQUIRED_FILES = (
     "mkdocs.yml",
     ".pre-commit-config.yaml",
     ".python-version",
+    ".editorconfig",
+    ".gitattributes",
     ".gitignore",
     ".copier-answers.yml",
     "src/{m}/__init__.py",
@@ -82,9 +84,19 @@ REQUIRED_FILES = (
     ".github/workflows/publish.yml",
     ".github/workflows/release.yml",
     ".github/dependabot.yml",
+    ".github/CODEOWNERS",
     "CHANGELOG.md",
     ".vscode/settings.json",
+    ".vscode/launch.json",
+    ".vscode/extensions.json",
     ".devcontainer/devcontainer.json",
+    ".pre-commit-ci.yaml",
+    "devtools/check_dist.py",
+    ".github/workflows/security.yml",
+    ".github/workflows/scorecard.yml",
+    "noxfile.py",
+    ".envrc",
+    "benchmarks/test_benchmark.py",
 )
 
 # Dev, docs, and profiling tools that a generated project never imports.
@@ -115,6 +127,20 @@ _DEP002_REQUIRED = (
     "py-spy",
     "snakeviz",
     "tools-shed",
+    "diff-cover",
+    "interrogate",
+    "twine",
+    "pytest-socket",
+    "syrupy",
+    "time-machine",
+    "pytest-github-actions-annotate-failures",
+    "check-wheel-contents",
+    "pyroma",
+    "licensecheck",
+    "griffe",
+    "nox",
+    "pytest-benchmark",
+    "mutmut",
 )
 
 
@@ -282,6 +308,14 @@ def check_pyproject(dest: Path, answers: Answers) -> None:
         "pytest-timeout",
         "pytest-randomly",
         "tools-shed",
+        "pytest-socket",
+        "syrupy",
+        "time-machine",
+        "check-wheel-contents",
+        "pyroma",
+        "licensecheck",
+        "griffe",
+        "nox",
     ):
         if not any(d.startswith(tool) for d in dev):
             raise CheckFailed(f"dev dependency group is missing {tool}")
@@ -305,7 +339,7 @@ def check_pyproject(dest: Path, answers: Answers) -> None:
     if "pythonpath" in pytest_ini:
         raise CheckFailed("drop pytest pythonpath; uv sync installs the project under test")
 
-    for group in ("docs", "property-testing", "profiling"):
+    for group in ("docs", "property-testing", "profiling", "bench", "mutation"):
         if group not in groups:
             raise CheckFailed(f"missing dependency group {group!r}")
     if not any("mkdocstrings" in d for d in groups["docs"]):
@@ -365,6 +399,31 @@ def check_pyproject(dest: Path, answers: Answers) -> None:
     if docs_url != expected_docs:
         raise CheckFailed(f"Documentation URL should be {expected_docs}, got {docs_url!r}")
 
+    if not project.get("keywords"):
+        raise CheckFailed("project.keywords must not be empty")
+    urls = project.get("urls", {})
+    for key in ("Issues", "Changelog"):
+        if key not in urls:
+            raise CheckFailed(f"project.urls is missing {key}")
+    classifiers = project.get("classifiers", [])
+    for classifier in (
+        "Environment :: Console",
+        "Programming Language :: Python :: Implementation :: CPython",
+        "Typing :: Typed",
+    ):
+        if classifier not in classifiers:
+            raise CheckFailed(f"classifiers is missing {classifier!r}")
+
+    dev = [d.lower() for d in groups["dev"]]
+    for tool in ("diff-cover", "interrogate", "twine"):
+        if not any(d.startswith(tool) for d in dev):
+            raise CheckFailed(f"dev dependency group is missing {tool}")
+    sdist = data["tool"]["hatch"]["build"]["targets"].get("sdist", {})
+    if "/src" not in sdist.get("include", []):
+        raise CheckFailed("[tool.hatch.build.targets.sdist] must include /src")
+    if "exclude-newer" not in uv_tool:
+        raise CheckFailed("[tool.uv] must set exclude-newer (dependency cooldown)")
+
     _check_uv_accepts(dest)
 
 
@@ -409,6 +468,28 @@ def check_workflows(dest: Path, _answers: Answers) -> None:
         raise CheckFailed("ci.yml must cancel superseded runs")
     if "timeout-minutes:" not in ci:
         raise CheckFailed("ci.yml jobs need a timeout")
+    if "fail-fast: false" not in ci:
+        raise CheckFailed("ci.yml matrix must set fail-fast: false")
+    if "merge_group:" not in ci:
+        raise CheckFailed("ci.yml must run on merge_group")
+    if "macos-latest" not in ci:
+        raise CheckFailed("ci.yml must include a macOS cell")
+    if "uv build --no-sources" not in ci:
+        raise CheckFailed("ci.yml must build distributions on every PR")
+    if "uv publish --dry-run" not in ci:
+        raise CheckFailed("ci.yml must rehearse uv publish --dry-run")
+    if "twine check" not in ci:
+        raise CheckFailed("ci.yml must validate metadata with twine check")
+    for token in ("check-wheel-contents", "pyroma -n 10", "griffe check", "mutmut run", "lychee"):
+        if token not in ci:
+            raise CheckFailed(f"ci.yml must run {token}")
+    if "diff-cover" not in ci:
+        raise CheckFailed("ci.yml must enforce changed-line coverage")
+    if "interrogate" not in ci:
+        raise CheckFailed("ci.yml must enforce docstring coverage")
+    if "--doctest-modules" not in ci:
+        raise CheckFailed("ci.yml must run doctests")
+
     pinned = _unpinned_actions(dest)
     if pinned:
         raise CheckFailed(f"pin actions to a commit SHA: {pinned}")
@@ -420,6 +501,16 @@ def check_workflows(dest: Path, _answers: Answers) -> None:
         raise CheckFailed("publish.yml must build with uv build --no-sources")
     if "Smoke-test the wheel" not in publish:
         raise CheckFailed("publish.yml must import the built wheel before publishing")
+    if "Smoke-test the sdist" not in publish:
+        raise CheckFailed("publish.yml must install the built sdist before publishing")
+    if "twine check" not in publish:
+        raise CheckFailed("publish.yml must validate metadata with twine check")
+    if "pypa/gh-action-pypi-publish" not in publish:
+        raise CheckFailed("publish.yml must publish with PEP 740 attestations")
+    if "attestations: true" not in publish:
+        raise CheckFailed("publish.yml must generate attestations")
+    if "concurrency:" not in publish:
+        raise CheckFailed("publish.yml must serialize uploads")
     if "environment:" not in publish or "'pypi'" not in publish:
         raise CheckFailed("publish.yml must publish through a pypi GitHub environment")
 
@@ -436,6 +527,25 @@ def check_workflows(dest: Path, _answers: Answers) -> None:
         raise CheckFailed('dependabot must use package-ecosystem: "uv" so uv.lock updates')
     if re.search(r'package-ecosystem:\s*"?pip"?', dependabot):
         raise CheckFailed("dependabot pip ecosystem leaves uv.lock stale under --locked")
+    if "cooldown:" not in dependabot:
+        raise CheckFailed("dependabot must set a dependency cooldown")
+    if "groups:" not in dependabot:
+        raise CheckFailed("dependabot must group routine updates")
+    if 'package-ecosystem: "pre-commit"' not in dependabot:
+        raise CheckFailed("dependabot must update the pinned pre-commit hook revs")
+
+    docs_wf = (dest / ".github/workflows/docs.yml").read_text(encoding="utf-8")
+    if "mike deploy" not in docs_wf:
+        raise CheckFailed("docs.yml must publish versioned docs with mike")
+    if 'tags: ["v*"]' not in docs_wf:
+        raise CheckFailed("docs.yml must deploy a version for v* tags")
+    security = (dest / ".github/workflows/security.yml").read_text(encoding="utf-8")
+    for token in ("gitleaks-action", "dependency-review-action"):
+        if token not in security:
+            raise CheckFailed(f"security.yml must run {token}")
+    scorecard = (dest / ".github/workflows/scorecard.yml").read_text(encoding="utf-8")
+    if "ossf/scorecard-action" not in scorecard:
+        raise CheckFailed("scorecard.yml must run OpenSSF Scorecard")
 
     makefile = (dest / "Makefile").read_text(encoding="utf-8")
     if "uv run sync-chosen-files" in makefile:
@@ -448,6 +558,21 @@ def check_workflows(dest: Path, _answers: Answers) -> None:
     hook_types = "default_install_hook_types: [pre-commit, commit-msg, pre-push]"
     if hook_types not in precommit:
         raise CheckFailed("pre-commit must declare default_install_hook_types for all three hooks")
+    if "uv-lock" not in precommit:
+        raise CheckFailed("pre-commit must re-lock uv.lock when pyproject.toml changes")
+    if "check-merge-conflict" not in precommit:
+        raise CheckFailed("pre-commit must catch conflict markers left by copier update")
+    for hook in ("actionlint", "zizmor", "gitleaks", "check-github-workflows"):
+        if hook not in precommit:
+            raise CheckFailed(f"pre-commit is missing the {hook} hook")
+    for token in (
+        "uv run pre-commit run actionlint",
+        "uv run pre-commit run zizmor",
+        ".github/dependabot.yml",
+        ".readthedocs.yaml",
+    ):
+        if token not in ci:
+            raise CheckFailed(f"ci.yml must check the workflows and configs with {token!r}")
     if makefile.count("pre-commit install") != 1:
         raise CheckFailed("make install must run one pre-commit install command")
     if "uv run pre-commit install" not in makefile:
@@ -499,7 +624,13 @@ def strip_jsonc(text: str) -> str:
 
 def check_json_files(dest: Path, answers: Answers) -> None:
     """Editor and devcontainer JSON must parse comments stripped."""
-    for rel in (".vscode/settings.json", ".vscode/tasks.json", ".devcontainer/devcontainer.json"):
+    for rel in (
+        ".vscode/settings.json",
+        ".vscode/tasks.json",
+        ".vscode/launch.json",
+        ".vscode/extensions.json",
+        ".devcontainer/devcontainer.json",
+    ):
         text = (dest / rel).read_text(encoding="utf-8")
         try:
             json.loads(strip_jsonc(text))

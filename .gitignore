@@ -137,6 +137,8 @@ celerybeat.pid
 # Environments
 .env
 .envrc
+# The template ships a direnv stub that users are meant to keep.
+!template/.envrc
 .venv
 env/
 venv/
@@ -207,4 +209,5 @@ marimo/_lsp/
 __marimo__/
 # Scratch output from repo_check.py and local tool runs
 .template-check/
+.audit/
 pytest-cache-files-*/

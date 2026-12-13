@@ -1,0 +1,25 @@
+"""Run the CI test matrix locally. Usage: `uv run nox`."""
+
+from __future__ import annotations
+
+import nox
+
+# Keep in sync with the CI matrix in .github/workflows/ci.yml.
+PYTHON_VERSIONS = ["3.11", "3.12", "3.13", "3.14", "3.15"]
+
+
+@nox.session(python=PYTHON_VERSIONS, venv_backend="none")
+def tests(session: nox.Session) -> None:
+    """Run the test suite on every supported interpreter through uv."""
+    session.run(
+        "uv",
+        "run",
+        "--python",
+        session.python,
+        "--locked",
+        "pytest",
+        "-n",
+        "auto",
+        "--cov",
+        external=True,
+    )

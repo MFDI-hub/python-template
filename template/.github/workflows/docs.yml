@@ -1,14 +1,19 @@
 name: Deploy MkDocs
 
+# Versioned docs with mike. A push to main refreshes the "dev" version; a v*
+# tag publishes that version and moves the "latest" alias. Pages must serve
+# from the gh-pages branch for this to work:
+# Settings -> Pages -> Source -> Deploy from a branch -> gh-pages / (root).
+
 on:
   push:
     branches: [main, master]
+    tags: ["v*"]
   workflow_dispatch:
 
+# mike pushes the built site to gh-pages, so the workflow needs write access.
 permissions:
-  contents: read
-  pages: write
-  id-token: write
+  contents: write
 
 concurrency:
   group: pages
@@ -18,36 +23,42 @@ jobs:
   deploy:
     runs-on: ubuntu-latest
     timeout-minutes: 15
-    environment:
-      name: github-pages
-      url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          # mike needs the full history and the tags to resolve versions.
           fetch-depth: 0
+          # The token is supplied explicitly to the deploy step instead.
+          persist-credentials: false
 
       - name: Install uv
         uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
         with:
           version: "0.13.8"
+          # Reuses the cache entry the read-only jobs already populate (same
+          # uv.lock key), so it costs no extra storage. This workflow only runs
+          # on trusted refs, so the cache cannot be poisoned by a fork.
+          # zizmor: ignore[cache-poisoning]
           enable-cache: true
           python-version: "3.13"
 
       - name: Install dependencies
         run: uv sync --locked --all-extras
 
-      - name: Build docs
-        run: uv run mkdocs build --strict
-
-      - name: Configure Pages
-        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
-
-      - name: Upload Pages artifact
-        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
-        with:
-          path: site
-
-      - name: Deploy to GitHub Pages
-        id: deployment
-        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+      - name: Deploy docs
+        # GITHUB_REF_TYPE and GITHUB_REF_NAME are provided by the runner; using
+        # them as shell variables keeps untrusted ref names out of the script.
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote set-url origin "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then
+            uv run mike deploy --push --update-aliases "${GITHUB_REF_NAME}" latest
+            uv run mike set-default --push latest
+          else
+            uv run mike deploy --push dev
+          fi

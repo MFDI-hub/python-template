@@ -9,6 +9,11 @@ _subdirectory: template
 # These tasks must not run on `copier update`: `git add -A` would commit the
 # user's staged work, including conflict markers.
 _tasks:
+  # Resolve and commit the lockfile before the initial commit so the first
+  # `uv sync --locked` CI run is green. This needs network access and `uv` on
+  # PATH; the documented Quickstart already runs through `uvx`.
+  - command: uv lock --quiet
+    when: "{{ _copier_operation == 'copy' }}"
   - command: git init --quiet
     when: "{{ _copier_operation == 'copy' }}"
   - command: git add -A
@@ -25,12 +30,13 @@ _skip_if_exists:
   - CODE_OF_CONDUCT.md
   - docs/index.md
   - CHANGELOG.md
+  - .github/CODEOWNERS
 
 _message_after_copy: |
   Copied successfully! Next steps:
 
     cd PROJECT  # skip if you copied into `.`
-    uv sync                       # creates .venv and uv.lock; commit uv.lock (CI uses --locked)
+    uv sync                       # creates .venv; uv.lock is already committed
     uv run pre-commit install     # installs pre-commit, commit-msg, and pre-push hooks
     uv run pytest -n auto --cov   # or: make install && make
 
@@ -74,13 +80,15 @@ package_module:
 
 package_description:
     type: str
-    help: One-line package description? (Shown on PyPI and in docs. Press enter to fill in later.)
+    help: One-line package description? (Shown on PyPI and in docs.)
     default: changeme
+    validator: "{% if not package_description or package_description | lower == 'changeme' %}Enter a real one-line description; it is published on PyPI.{% endif %}"
 
 package_author_name:
     type: str
-    help: Package author name? (Press enter to fill in later.)
+    help: Package author name? (Published on PyPI.)
     default: changeme
+    validator: "{% if not package_author_name or package_author_name | lower == 'changeme' %}Enter the author name to publish, not 'changeme'.{% endif %}"
 
 package_author_email:
     type: str

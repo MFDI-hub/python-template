@@ -1,0 +1,5 @@
+# Reviewers GitHub requests automatically for new pull requests.
+# Replace the handle below with the user or team that actually reviews changes
+# (for example @your-user or @your-org/maintainers), then delete this comment.
+# https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/customizing-your-repository/about-code-owners
+* @your-github-handle

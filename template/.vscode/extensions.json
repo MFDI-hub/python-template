@@ -1,0 +1,11 @@
+{
+  // Extensions this project is configured for. VS Code offers to install these
+  // when the folder is opened; recommended over committing machine settings.
+  "recommendations": [
+    "charliermarsh.ruff",
+    "astral-sh.ty",
+    "tamasfe.even-better-toml",
+    "redhat.vscode-yaml",
+    "DavidAnson.vscode-markdownlint"
+  ]
+}

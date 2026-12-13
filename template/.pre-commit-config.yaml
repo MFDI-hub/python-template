@@ -7,24 +7,78 @@
 default_install_hook_types: [pre-commit, commit-msg, pre-push]
 
 repos:
+  # Fast, dependency-free repo hygiene. check-merge-conflict matters here: a
+  # `copier update` writes conflict markers straight into files, and they must
+  # never reach a commit.
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c  # v6.0.0
+    hooks:
+      - id: check-merge-conflict
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+        args: [--markdown-linebreak-ext=md]
+      - id: check-toml
+      - id: check-yaml
+      - id: check-added-large-files
+        args: [--maxkb=1024]
+
   - repo: https://github.com/astral-sh/ruff-pre-commit
-    rev: v0.17.3
+    rev: 25bcf95026b96e2dd3c0aec3090c3d6ef6ca2e6c  # v0.17.3
     hooks:
       - id: ruff
         args: [--fix]
       - id: ruff-format
 
   - repo: https://github.com/codespell-project/codespell
-    rev: v2.4.3
+    rev: 57b21406f092110c18776e39b0bda50d37c945c8  # v2.4.3
     hooks:
       - id: codespell
         exclude: ^(uv\.lock|\.git/)
 
   - repo: https://github.com/commitizen-tools/commitizen
-    rev: v4.19.3
+    rev: f690817de25831a37094ca35af5ada05c909ff1c  # v4.19.3
     hooks:
       - id: commitizen
         stages: [commit-msg]
+
+  # Re-lock when pyproject.toml changes, so dependency drift fails at commit
+  # time instead of as a red `uv sync --locked` in CI.
+  - repo: https://github.com/astral-sh/uv-pre-commit
+    rev: b9d5257d60a86c20fd9a3919d548e08ba5ab905b  # 0.13.8
+    hooks:
+      - id: uv-lock
+
+  # Workflow correctness: bad expressions, invalid runs-on, shellcheck inside
+  # run:. Needs a Go toolchain; pre-commit builds the binary on first run.
+  - repo: https://github.com/rhysd/actionlint
+    rev: 914e7df21a07ef503a81201c76d2b11c789d3fca  # v1.7.12
+    hooks:
+      - id: actionlint
+
+  # Workflow security: template injection, token permissions, cache poisoning.
+  # Also audits dependabot.yml and this file.
+  - repo: https://github.com/zizmorcore/zizmor-pre-commit
+    rev: c7d31dc612dffdd4d3b2f2b88b9660d3ab057ee8  # v1.33.1
+    hooks:
+      - id: zizmor
+
+  # Schema checks for the config files Ruff and actionlint never parse.
+  - repo: https://github.com/python-jsonschema/check-jsonschema
+    rev: 5cd68003238a7d47422b94d96a5fa492667cc92c  # 0.40.0
+    hooks:
+      - id: check-github-workflows
+      - id: check-dependabot
+      - id: check-readthedocs
+      - id: check-github-issue-forms
+
+  # Secrets are cheapest to stop before the commit exists; CI's gitleaks-action
+  # only sees them once they are already in history. Needs a Go toolchain and
+  # compiles gitleaks on first run, so it runs on push rather than every commit.
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: 83d9cd684c87d95d656c1458ef04895a7f1cbd8e  # v8.30.1
+    hooks:
+      - id: gitleaks
+        stages: [pre-push]
 
   - repo: local
     hooks:

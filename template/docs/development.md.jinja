@@ -26,7 +26,13 @@ make install
 # Run uv sync, lint, and test:
 make
 
-# Build wheel (publishable; does not vendor path sources):
+# Run the full local CI gate (lint, tests, doctests, docs, build, audit):
+make ci
+
+# Run docstring examples only:
+make doctest
+
+# Build sdist + wheel, then validate metadata, py.typed, and sdist contents:
 make build
 
 # Linting (codespell, ruff, ty, vulture). Local runs may rewrite files.
@@ -41,11 +47,29 @@ make test
 # Print the randomly seed, then repeat in a stable order:
 make test-random
 
+# Run the integration-marked tests (sockets are disabled by default):
+make integration
+
+# Benchmark a hot path (pytest-benchmark; runs without xdist):
+make bench
+
+# Mutation testing (slow, opt-in; CI runs it weekly as an advisory job):
+make mutate
+
+# Public-API breakage against the last tag (needs git tags):
+make api
+
+# Dependency license compatibility (requires Python 3.12+):
+make license
+
 # Run all pre-commit hooks on the whole tree:
 make pre-commit
 
 # Preview documentation locally (MkDocs + Material):
 make docs
+
+# Deploy versioned docs to gh-pages with mike (CI does this on main and tags):
+make docs-deploy
 
 # Delete all the build artifacts:
 make clean
@@ -100,7 +124,9 @@ uv run pytest -n auto -k name  # parallel, filtered
 ```
 
 The `Makefile` wraps the common combinations (`make install`, `make lint`, `make test`,
-`make docs-build`), and `devtools/lint.py` runs the whole lint chain in one go.
+`make doctest`, `make docs-build`, `make ci`), and `devtools/lint.py` runs the whole
+lint chain in one go. `make ci` is the local equivalent of the CI gate. For debugging,
+`.vscode/launch.json` starts the package module or the current file.
 
 `ty` is pre-1.0. If a third-party package ships no type information, prefer
 `[tool.ty.analysis] allowed-unresolved-imports` over sprinkling `# type: ignore`.

@@ -41,7 +41,8 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
-          node-version: "lts/*"
+          # Pin the LTS major; lts/* moves under us between releases.
+          node-version: "24"
 
       - name: Semantic Release
         id: semantic
@@ -57,6 +58,23 @@ jobs:
             @semantic-release/github@12.0.11
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Generate SBOM
+        if: steps.semantic.outputs.new_release_published == 'true'
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          path: .
+          format: cyclonedx-json
+          output-file: sbom.cyclonedx.json
+          upload-artifact: false
+          upload-release-assets: false
+
+      - name: Attach the SBOM to the release
+        if: steps.semantic.outputs.new_release_published == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG: ${{ steps.semantic.outputs.new_release_git_tag }}
+        run: gh release upload "${RELEASE_TAG}" sbom.cyclonedx.json --clobber
 
       - name: Publish the new release
         if: steps.semantic.outputs.new_release_published == 'true'

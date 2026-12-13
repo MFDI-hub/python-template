@@ -142,9 +142,9 @@ def test_precommit_revs_match_pyproject_floors() -> None:
         floor = re.search(rf'"{package}>=([0-9.]+)"', pyproject)
         assert floor is not None, package
         block = hooks.split(f"https://github.com/{repo}", 1)[1].split("hooks:", 1)[0]
-        assert f"rev: v{floor.group(1)}" in block, (
-            f"{package} pre-commit rev drifted from >={floor.group(1)}"
-        )
+        assert re.search(
+            rf"rev: [0-9a-f]{{40}}  # v{re.escape(floor.group(1))}\b", block
+        ), f"{package} pre-commit rev drifted from >={floor.group(1)}"
 
 
 def test_python_version_file_is_in_the_ci_matrix() -> None:

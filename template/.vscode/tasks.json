@@ -46,7 +46,7 @@
     {
       "label": "build",
       "type": "shell",
-      "command": "uv build",
+      "command": "uv build --no-sources",
       "group": {
         "kind": "build",
         "isDefault": true

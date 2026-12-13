@@ -11,6 +11,8 @@ authors = [
 ]
 readme = "README.md"
 license = "MIT"
+# PyPI search keywords: replace these with terms users would search for.
+keywords = ["python", "{{ package_name }}"]
 requires-python = ">=3.11"
 # Version comes from git tags at build time (see [tool.uv-dynamic-versioning]).
 dynamic = ["version"]
@@ -19,15 +21,19 @@ dynamic = ["version"]
 classifiers = [
     "Development Status :: 4 - Beta",
     # "Development Status :: 5 - Production/Stable",
+    "Environment :: Console",
     "Intended Audience :: Developers",
+    "Natural Language :: English",
     "Operating System :: OS Independent",
     "Programming Language :: Python",
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: Implementation :: CPython",
     "Programming Language :: Python :: 3.11",
     "Programming Language :: Python :: 3.12",
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
     "Programming Language :: Python :: 3.15",
+    "Topic :: Software Development :: Libraries :: Python Modules",
     "Typing :: Typed",
     # Uncomment to make PyPI refuse a publish by accident:
     # "Private :: Do Not Upload",
@@ -46,6 +52,8 @@ dependencies = []
 Repository = "https://github.com/{{ package_github_org }}/{{ package_name }}"
 # docs.yml publishes a GitHub Pages project site at this URL.
 Documentation = "https://{{ package_github_org }}.github.io/{{ package_name }}/"
+Issues = "https://github.com/{{ package_github_org }}/{{ package_name }}/issues"
+Changelog = "https://github.com/{{ package_github_org }}/{{ package_name }}/releases"
 # Homepage = "https://..."
 
 [project.scripts]
@@ -68,6 +76,10 @@ dev = [
     "codespell>=2.4.3",
     "vulture>=2.16",
     "deptry>=0.25.1",
+    # Release, changed-line coverage, and docstring coverage gates.
+    "diff-cover>=9.2.0",
+    "interrogate>=1.7.0",
+    "twine>=6.1.0",
     # Test runner + the plugins most projects end up needing.
     "pytest>=9.2.0",
     "pytest-cov>=7.1.0",
@@ -79,9 +91,26 @@ dev = [
     # Shuffles test order on every pytest run. The seed is in the pytest header
     # once verbosity is high enough to show it (`make test-random` uses -vv).
     "pytest-randomly>=5.1.0",
+    # Hermetic by default: an accidental socket call fails instead of flaking.
+    "pytest-socket>=0.8.1",
+    # Snapshot assertions for CLI output and serialized structures.
+    "syrupy>=7.0.4",
+    # Freeze the clock around time-sensitive code.
+    "time-machine>=3.6.0",
+    # Turn CI failures into inline pull-request annotations.
+    "pytest-github-actions-annotate-failures>=0.4.2",
     # Git hooks, commits, releases.
     "pre-commit>=4.7.0",
     "commitizen>=4.19.3",
+    # Release checks: wheel contents, metadata quality, dependency licenses.
+    "check-wheel-contents>=0.6.3",
+    "pyroma>=5.0.1",
+    # licensecheck needs Python 3.12+; 3.11 users still get the rest of the suite.
+    "licensecheck>=2026.0.8; python_version >= '3.12'",
+    # Public-API breakage detection against the previous tag.
+    "griffe>=2.4.1",
+    # Reproduces the CI matrix locally: `uv run nox`.
+    "nox>=2026.10.20",
     "rich>=15.0.0",
     "funlog>=0.2.1",
     # CLI tools from https://github.com/MFDI-hub/tool-shed. PyPI name is
@@ -108,12 +137,24 @@ profiling = [
     "snakeviz>=2.2.2",
 ]
 
+# Benchmarks: `make bench` (pytest-benchmark; xdist is disabled there).
+bench = [
+    "pytest-benchmark>=5.3.1",
+]
+
+# Mutation testing: `make mutate`. Slow, so it is opt-in and CI runs it weekly.
+mutation = [
+    "mutmut>=3.10.0",
+]
+
 # ---- uv ----
 # Without this, splitting docs out of `dev` would silently stop `uv sync` from
 # installing MkDocs, and every `uv run mkdocs ...` would fail.
 
 [tool.uv]
 default-groups = ["dev", "docs"]
+# Do not resolve releases until they have had a week to be vetted.
+exclude-newer = "7 days"
 # The version is dynamic (git tags). uv's default cache key is pyproject.toml
 # only, so an editable install can keep reporting the pre-tag version.
 # Setting cache-keys replaces the default, so pyproject.toml stays in the list.
@@ -145,6 +186,18 @@ fallback-version = "0.0.0"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/{{ package_module }}"]
+
+[tool.hatch.build.targets.sdist]
+# Keep CI, editor, and lockfile plumbing out of the source distribution.
+include = [
+    "/src",
+    "/tests",
+    "/docs",
+    "/README.md",
+    "/LICENSE",
+    "/CHANGELOG.md",
+    "/pyproject.toml",
+]
 
 
 # ---- Ruff (lint + format) ----
@@ -206,7 +259,7 @@ convention = "google"
 [tool.ruff.lint.per-file-ignores]
 # Tests often need "unused" fixture arguments and assert inside helpers.
 # D1xx: test modules, classes, functions, and fixtures need no docstrings.
-"tests/**" = ["ARG001", "ARG002", "S101", "B018", "S105", "S106", "D1"]
+"tests/**" = ["ARG001", "ARG002", "S101", "S603", "B018", "S105", "S106", "D1"]
 # T201: scripts are thin wrappers that legitimately print.
 # S603/S607: they also legitimately shell out to tools like git.
 "scripts/**" = ["T201", "S603", "S607"]
@@ -271,6 +324,10 @@ addopts = [
     "--strict-config",
     # Fail a hung test instead of hanging CI forever.
     "--timeout=60",
+    # Keep the default suite hermetic; integration tests opt back in with
+    # `pytest -m integration --force-enable-socket`.
+    "--disable-socket",
+    "--allow-unix-socket",
 ]
 # Useful defaults for async projects; harmless if you never write `async def`.
 asyncio_mode = "auto"
@@ -320,6 +377,13 @@ exclude_lines = [
     "\\.\\.\\.",
 ]
 
+# ---- mutmut (mutation testing, opt-in group) ----
+
+[tool.mutmut]
+# Mutate the package itself; `make mutate` runs the `mutation` group.
+source_paths = ["src"]
+
+
 # ---- deptry (dependency hygiene: unused, missing, misplaced) ----
 # https://deptry.com/usage/
 
@@ -358,6 +422,20 @@ DEP002 = [
     "py-spy",
     "snakeviz",
     "tools-shed",
+    "diff-cover",
+    "interrogate",
+    "twine",
+    "pytest-socket",
+    "syrupy",
+    "time-machine",
+    "pytest-github-actions-annotate-failures",
+    "check-wheel-contents",
+    "pyroma",
+    "licensecheck",
+    "griffe",
+    "nox",
+    "pytest-benchmark",
+    "mutmut",
 ]
 
 [tool.deptry.package_module_name_map]
@@ -382,6 +460,11 @@ name = "cz_conventional_commits"
 
 
 # ---- vulture (dead code) ----
+
+[tool.interrogate]
+# API-depth gate: every public module/class/function needs a docstring.
+fail-under = 80
+exclude = ["tests", "docs", "devtools", "scripts"]
 
 [tool.vulture]
 min_confidence = 80

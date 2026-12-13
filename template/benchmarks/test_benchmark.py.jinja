@@ -1,0 +1,10 @@
+"""Benchmark scaffold. Run with `make bench` (pytest-benchmark, no xdist)."""
+
+from __future__ import annotations
+
+import {{ package_module }}
+
+
+def test_version_lookup(benchmark) -> None:
+    """Benchmark a cheap attribute lookup so the harness has a baseline."""
+    benchmark(getattr, {{ package_module }}, "__version__")

@@ -6,6 +6,10 @@ project passes `make test` including its coverage gate.
 
 from __future__ import annotations
 
+import shutil
+import subprocess
+import sys
+
 import {{ package_module }}
 from {{ package_module }} import {{ package_module }} as cli
 
@@ -23,3 +27,23 @@ def test_python_m_entrypoint() -> None:
 
     entry = importlib.import_module("{{ package_module }}.__main__")
     assert entry.main is cli.main
+
+
+def test_module_entrypoint_in_subprocess() -> None:
+    result = subprocess.run(
+        [sys.executable, "-m", "{{ package_module }}"], check=False, capture_output=True, text=True
+    )
+    assert result.returncode == 0, result.stderr
+
+
+def test_console_script_in_subprocess() -> None:
+    executable = shutil.which("{{ package_module }}")
+    assert executable is not None
+    result = subprocess.run([executable], check=False, capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+
+
+def test_py_typed_marker_is_installed() -> None:
+    from importlib import resources
+
+    assert resources.files("{{ package_module }}").joinpath("py.typed").is_file()

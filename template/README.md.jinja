@@ -27,19 +27,23 @@ For instructions on publishing to PyPI, see [publishing.md](docs/publishing.md).
 make install
 # or: uv sync && uv run pre-commit install
 
-# Run quality checks:
+# Run the full local CI gate (lint, tests, doctests, docs, build, audit):
+make ci
+
+# Or run the individual checks:
 uv run python devtools/lint.py
 uv run pytest -n auto --cov --cov-report=term-missing
 
-# Build package artifacts:
-uv build --no-sources
+# Build and validate package artifacts:
+make build
 ```
 
 ## Lockfile (`uv.lock`)
 
-Commit `uv.lock`. CI runs `uv sync --locked` and fails when the lockfile is missing
-or stale. The lockfile pins this repository's development environment. Published
-installs resolve from the version ranges in `pyproject.toml`.
+`uv.lock` is created and committed during `copier copy`, so the first
+`uv sync --locked` CI run is green. Keep it committed: CI fails when the lockfile is
+missing or stale. Published installs resolve from the version ranges in
+`pyproject.toml`.
 
 * * *
 
