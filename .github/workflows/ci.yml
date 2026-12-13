@@ -29,6 +29,12 @@ jobs:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
+    env:
+      # copier's git-commit task needs an identity in the render tests and gate.
+      GIT_AUTHOR_NAME: template-ci
+      GIT_AUTHOR_EMAIL: template-ci@example.com
+      GIT_COMMITTER_NAME: template-ci
+      GIT_COMMITTER_EMAIL: template-ci@example.com
     defaults:
       run:
         # PowerShell is the default on Windows; the gate is written for Bash.
@@ -59,12 +65,6 @@ jobs:
         run: uv run pytest --cov
 
       - name: Render the template and exercise a generated project
-        env:
-          # copier.yml's git commit task needs an identity. These do not write git config.
-          GIT_AUTHOR_NAME: template-ci
-          GIT_AUTHOR_EMAIL: template-ci@example.com
-          GIT_COMMITTER_NAME: template-ci
-          GIT_COMMITTER_EMAIL: template-ci@example.com
         run: |
           uv run python repo_check.py --keep "${RUNNER_TEMP}/tmpl"
           cd "${RUNNER_TEMP}/tmpl/dash-name"
