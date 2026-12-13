@@ -12,8 +12,6 @@ on:
 
 permissions:
   contents: read
-  # The scheduled-failure step opens an issue instead of failing silently.
-  issues: write
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -84,15 +82,31 @@ jobs:
           test -f "${whl}"
           uv run --with "${whl}" --no-project -- python -c "import demo_pkg"
 
-      - name: Open an issue when a scheduled run fails
-        # Without this, weekly drift rots silently for a month.
-        if: failure() && github.event_name == 'schedule' && matrix.os == 'ubuntu-latest'
+  notify:
+    # One job covers every matrix cell, so a Windows-only scheduled failure is
+    # reported too. The open issue is reused instead of opening a new one weekly.
+    needs: check
+    if: always() && failure() && github.event_name == 'schedule'
+    permissions:
+      issues: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Open or update the scheduled-failure issue
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
-          gh issue create \
-            --title "Scheduled CI failed on $(date -u +%Y-%m-%d)" \
-            --body "The weekly scheduled CI run failed. Investigate and fix the drift, then close this issue.
+          existing="$(gh issue list --state open --search 'Scheduled CI failed in:title' \
+            --json number --jq '.[0].number // empty')"
+          if [ -n "${existing}" ]; then
+            gh issue comment "${existing}" --body "Still failing: ${RUN_URL}"
+          else
+            gh issue create \
+              --title "Scheduled CI failed" \
+              --body "The weekly scheduled CI run failed. Investigate and fix the drift.
 
           Run: ${RUN_URL}"
+          fi
+

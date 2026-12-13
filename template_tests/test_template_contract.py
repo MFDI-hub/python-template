@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from datetime import UTC, datetime
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -67,7 +68,9 @@ def test_copyright_year_defaults_to_a_literal_year() -> None:
     assert match is not None
     default = re.search(r'^\s+default: "(\d{4})"$', match.group(1), re.MULTILINE)
     assert default is not None
-    assert 2000 <= int(default.group(1)) <= 2100
+    # Rotating this line is the point: the weekly cron goes red in January if
+    # the template-maintained default was not bumped.
+    assert int(default.group(1)) == datetime.now(UTC).year
 
 
 def test_package_module_validator_rejects_keywords_and_non_ascii() -> None:
