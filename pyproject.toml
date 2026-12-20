@@ -23,7 +23,7 @@ dev = [
     # Lint/format/type-check this repo's own tooling and tests. The template
     # itself is checked after rendering, by the generated project's config.
     "ruff>=0.17.3",
-    "ty>=0.0.96",
+    "ty>=1.4.0",
     "deptry>=0.25.1",
     "pre-commit>=4.7.0",
     # Tests for the repo tooling and the template's cross-file contracts.
