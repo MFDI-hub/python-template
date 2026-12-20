@@ -22,7 +22,7 @@ dev = [
     "copier>=9.19.1",
     # Lint/format/type-check this repo's own tooling and tests. The template
     # itself is checked after rendering, by the generated project's config.
-    "ruff>=0.17.3",
+    "ruff>=0.17.7",
     "ty>=0.0.96",
     "deptry>=0.25.1",
     "pre-commit>=4.7.0",
