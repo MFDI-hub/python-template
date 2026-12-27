@@ -19,7 +19,7 @@ Repository = "https://github.com/MFDI-hub/python-template"
 [dependency-groups]
 dev = [
     # Template engine + rendering.
-    "copier>=9.19.1",
+    "copier>=9.19.2",
     # Lint/format/type-check this repo's own tooling and tests. The template
     # itself is checked after rendering, by the generated project's config.
     "ruff>=0.17.3",
